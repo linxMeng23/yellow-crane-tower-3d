@@ -2,6 +2,8 @@
 // The bridge follows the silhouette of the double-deck road/rail bridge and
 // the paired traditional towers, at a deliberately compressed scale.
 import * as THREE from 'three';
+import { plantGrove } from './trees.js';
+import { createApproach } from './stone.js';
 
 const TAU = 2 * Math.PI;
 const clamp = x => Math.max(0, Math.min(1, x));
@@ -247,65 +249,33 @@ export function createLandscape() {
     fence(sign * 6, 22, sign * Math.PI / 2, 6, 2.7);
   }
   fence(-22, -22, Math.PI / 2, 16, 2.75);
-  for (let i = 0; i < 56; i++) {
-    const z = 23 + (i + .5) * 38 / 56, y = -.28 - i * 15.5 / 56;
-    box(0, y - .44, z, 12, .88, .69, i % 2 ? 0xc0b29a : 0xc9bfa7);
-    for (const s of [-1, 1]) {
-      const x = 5.63 * s;
-      if (i % 4 === 0) {
-        box(x, y + .37, z, .48, 1.55, .5, 0xd0c2aa);
-        box(x, y + 1.21, z, .61, .20, .64, 0xdacdb6);
-        beam([x, y + .90, z], [x, y - .206, z + 2.715], .22, 0xcab998);
-      }
-      if (i % 12 === 0) {
-        const lx = 7.36 * s;
-        add('post', lx, y + 1.04, z, .136, 4.45, .136, 0x593a28);
-        box(lx, y + 3.38, z, .93, 1.22, .93, 0xc3562e);
-        add('fan', lx, y + 4.29, z, 1.04, .72, 1.04, 0x414e44, Math.PI / 4);
-        box(lx, y + 2.72, z, 1.08, .16, 1.08, 0x523826);
-      }
-    }
-  }
+  world.add(createApproach());
 
-  function tree(x, y, z, h, gold, near) {
-    const radius = h * (gold ? .31 : .40);
-    const col = gold ? sample([0xd79439, 0xd6a544, 0xca7539, 0xddae4a]) :
-      sample([0x3d694c, 0x4f774e, 0x345c4b, 0x527752, 0x647f4a]);
-    const form = near ? 'canopy' : 'boulder';
-    add(near ? 'post' : 'block', x, y + h * .28, z, h * .032, h * .69, h * .032, 0x564334);
-    add(form, x, y + h * .69, z, radius, h * (gold ? .41 : .275), radius, colour(col, .9), range(0, TAU));
-    for (let j = 0; j < (near ? 4 : 1); j++) {
-      const a = j * 2.39 + range(-.34, .34);
-      const d = radius * range(.35, .95);
-      const cx = x + d * Math.cos(a), cz = z + d * Math.sin(a);
-      const cy = y + h * (.52 + j * .10);
-      if (near) beam([x, y + h * .31, z], [cx, cy, cz], h * .028, 0x5d4938);
-      add(form, cx, cy, cz, radius * .79, h * (gold ? .25 : .165), radius * .7,
-        colour(col, range(.91, 1.14) + j * .06), a);
+  // Interpolate the *rendered* triangles, not the ideal hill function. The
+  // coarse terrain near the river otherwise leaves roots suspended in mid-air.
+  const rows = [false, true].map(far => xs.map(x => bankLine(x, far)));
+  function treeGround(x, z) {
+    const columns = rows[z < farBank(x) ? 1 : 0];
+    const i = xs.findIndex(xi => xi > x);
+    const a = columns[i - 1], b = columns[i];
+    const t = (x - xs[i - 1]) / (xs[i] - xs[i - 1]);
+    const lerp = THREE.MathUtils.lerp;
+    for (let j = 1; j < a.length - 1; j++) {
+      const z0 = lerp(a[j][2], b[j][2], t), z1 = lerp(a[j + 1][2], b[j + 1][2], t);
+      if ((z - z0) * (z - z1) > 0) continue;
+      const diagonal = lerp(a[j][2], b[j + 1][2], t);
+      const row = (z - z0) * (z - diagonal) <= 0 ? b : a;
+      const slope = (row[j + 1][1] - row[j][1]) / (row[j + 1][2] - row[j][2]);
+      return lerp(a[j][1], b[j + 1][1], t) + (z - diagonal) * slope;
     }
+    return hill(x, z);
   }
-  for (let i = 0; i < 620; i++) {
-    const x = range(-133, 133), z = range(-62, 122);
-    if ((Math.abs(x) < 27 && Math.abs(z) < 27) || (Math.abs(x) < 12 && z > 13) ||
-       (Math.abs(x + 47) < 10 && z < -49)) continue;
-    const near = Math.hypot(x, z) < 58;
-    const h = range(3.9, 9.4) * (near ? .84 : 1.25);
-    tree(x, hill(x, z) - .5, z, h, random() < .22, near);
-  }
+  plantGrove(world, treeGround, farBank);
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 8; i++) {
-      const x = side * range(11.8, 14.5), z = 27 + i * 5.25;
-      tree(x, hill(x, z) - .6, z, range(4.6, 7.1), i % 3 === 0, true);
-    }
     for (let i = 0; i < 27; i++) {
       const z = range(-22, 20), x = side * range(23.4, 27);
       add('boulder', x, hill(x, z), z, range(.9, 2.3), range(.6, 1.7), range(1, 2.1), sample([0x819074, 0x989478, 0x808b74]));
     }
-  }
-  for (let i = 0; i < 160; i++) {
-    const x = range(-320, 320), z = farBank(x) - range(11, 37);
-    const y = -19.7 + 18 * Math.exp(-(((x + 108) / 55) ** 2 + ((z + 276) / 28) ** 2));
-    tree(x, y - .9, z, range(6, 10), false, false);
   }
   // One draw call per instanced primitive, rather than one per leaf, railing or bay.
   const material = new THREE.MeshLambertMaterial();

@@ -8,11 +8,11 @@ import * as THREE from 'three';
 const PAINT = {
   vermilion: 0xa43f29, lacquer: 0x6c281d, red: 0xc94a27, wood: 0x51261c,
   ink: 0x1e3236, teal: 0x235858, jade: 0x4f8276, gold: 0xe6aa50,
-  yellow: 0xf0b94d, clay: 0xc67822, tile: 0xd88c25, brass: 0xf3c863,
-  ash: 0x9b917f, stone: 0xc6b99e, pale: 0xe1d4b6, shade: 0x7c6650,
-  window: 0x352520, paper: 0xe2b976, bronze: 0x70412b,
+  yellow: 0xf0b94d, clay: 0xc67822, brass: 0xf3c863,
+  ash: 0x9b917f, stone: 0xc6b99e, pale: 0xe1d4b6,
+  paper: 0xe2b976, bronze: 0x70412b,
 };
-const { PI, sin, cos } = Math;
+const { PI, cos } = Math;
 const quarter = PI / 2;
 
 // Side coordinates: position along the side, elevation, outward distance.
@@ -59,6 +59,51 @@ function buildPlaque(label, sideIndex, y, z, width, height) {
   return plaque;
 }
 
+// One repeating tile bay. Three bands share the same draw call: overlapping
+// barrel tiles, painted soffit rafters, and a round tile end above a jade lip.
+// Mip levels let the ribs fade together in the distance instead of shimmering.
+function glazeAtlas() {
+  const width = 64, height = 512;
+  const pixels = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const u = (x + .5) / width - .5;
+      const v = (y + .5) / height;
+      let rgb;
+      if (v < .5) {
+        const rib = Math.abs(u) < .18;
+        const row = (v * 40 + (rib ? .35 : 0)) % 1;
+        const lap = row < .09 ? .68 : row < .18 ? 1.04 : 1 - .13 * row;
+        const roll = rib ? .74 + .33 * cos((u + .05) * 11) :
+          .83 - .14 * cos((Math.abs(u) - .18) * 10);
+        const l = lap * roll;
+        rgb = [Math.min(255, 266 * l), 188 * l, 74 * l];
+      } else if (v < .75) {
+        const bay = Math.abs(u);
+        const beam = v < .537 || (v > .594 && v < .607);
+        rgb = beam ? (v < .515 || bay > .42 ? [220, 159, 82] : [73, 155, 139]) :
+          bay < .21 ? [207, 93, 52] : bay < .29 ? [125, 55, 35] : [165, 73, 42];
+      } else {
+        const t = (v - .75) * 4;
+        const r = Math.hypot(u, t - .306);
+        rgb = t > .64 ? (t > .9 ? [244, 186, 99] : [49, 108, 102]) :
+          r < .09 || (r > .17 && r < .25) ? [255, 208, 105] :
+          r < .28 ? [163, 89, 37] : [225, 143, 49];
+      }
+      pixels.set([...rgb, 255], (y * width + x) * 4);
+    }
+  }
+  const map = new THREE.DataTexture(pixels, width, height);
+  map.wrapS = THREE.RepeatWrapping;
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.generateMipmaps = true;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.magFilter = THREE.LinearFilter;
+  map.anisotropy = 4;
+  map.needsUpdate = true;
+  return map;
+}
+
 export function createTower() {
   const group = new THREE.Group();
   group.name = '黄鹤楼 · 蛇山';
@@ -66,7 +111,7 @@ export function createTower() {
   const tmp = new THREE.Object3D();
   const up = new THREE.Vector3(0, 1, 0);
   const batches = new Map();
-  const roofPos = [], roofColors = [];
+  const roofPos = [], roofUV = [], roofIndices = [];
   const colorCache = new Map();
   function linear(color) {
     if (!colorCache.has(color)) colorCache.set(color, new THREE.Color(color));
@@ -104,13 +149,6 @@ export function createTower() {
     tmp.quaternion.setFromUnitVectors(up, delta.normalize());
     batch(kind, color);
   }
-  function quad(a, b, d, e, color) {
-    const col = linear(color);
-    for (const p of [a, b, d, a, d, e]) {
-      roofPos.push(...p);
-      roofColors.push(col.r, col.g, col.b);
-    }
-  }
 
   // Stone plinth, stepped forecourt, flanking balustrades and stone stair cheeks.
   box(0, 0, .30, 0, 34.2, .60, 34.2, c.ash);
@@ -126,18 +164,32 @@ export function createTower() {
     const w = front ? 9.4 : 6.8;
     for (let k = 0; k < n; k++) {
       const h = (n - k) * 2.12 / n;
-      box(i, 0, h / 2, 15.95 + (k + .5) * run / n, w, h, run / n + .015, k % 3 ? c.pale : c.stone);
+      const z = 15.95 + (k + .5) * run / n;
+      box(i, 0, (h - .046) / 2, z, w, h - .046, run / n, c.stone);
+      // Slightly projecting limestone treads with staggered joints.
+      const blocks = front ? 5 : 4;
+      for (let s = 0; s < blocks; s++) {
+        const shift = k % 2 ? .32 : 0;
+        const left = (s === 0 ? 0 : s + shift) / blocks - .5;
+        const right = (s + 1 === blocks ? blocks : s + 1 + shift) / blocks - .5;
+        box(i, (left + right) * w / 2, h - .023, z + .013,
+          (right - left) * w - .011, .046, run / n + .026, (k + s) % 3 ? c.pale : 0xdaceb0);
+      }
     }
     for (const dir of [-1, 1]) {
       for (let k = 0; k <= 3; k++) {
         const v = k / 3;
         const cap = 2.94 - 2.10 * v;
         const h = Math.min(1.08, cap);
-        box(i, dir * w / 2, cap - h / 2, 16.0 + v * run, .32, h, .32, c.stone);
-        box(i, dir * w / 2, 2.96 - 2.10 * v, 16.0 + v * run, .39, .14, .39, c.pale);
+        const x = dir * w / 2, z = 16 + v * run;
+        box(i, x, cap - h / 2, z, .255, h, .255, c.stone);
+        box(i, x, cap, z, .36, .105, .36, c.pale);
+        const [px, , pz] = side(i, x, cap, z);
+        column(px, cap + .125, pz, .14, .17, c.pale, 'bell');
+        column(px, cap + .23, pz, .065, .145, c.pale, 'tip');
       }
       for (const h of [2.18, 2.76]) {
-        beam(side(i, dir * w / 2, h, 16), side(i, dir * w / 2, h - 2.10, 16 + run), .12, c.pale);
+        beam(side(i, dir * w / 2, h, 16), side(i, dir * w / 2, h - 2.10, 16 + run), .083, c.pale);
       }
       const x0 = w / 2 + .1;
       for (let k = 0; k <= 6; k++) {
@@ -149,59 +201,73 @@ export function createTower() {
     }
   }
 
-  // A nine-point side with re-entrant corners. The next side starts at its end.
-  // The outer three tips per quadrant give the characteristic sixty eaves.
+  // The last point of each quarter meets the first of the next. Three outer
+  // corners per quarter give the characteristic sixty upturned tips.
   const outline = [
     [-.456, 1, 1], [.456, 1, 1],
     [.456, .816, 0], [.816, .816, 1], [.816, .456, 0], [1, .456, 1],
   ];
   function roof(radius, floor, root, crown, top) {
-    const boost = top ? 1.72 : 1.42;
-    const depth = top ? 9 : 6;
+    const boost = top ? 1.74 : 1.5;
+    const depth = top ? 12 : 7;
     for (let i = 0; i < 4; i++) {
       for (let j = 0; j < outline.length - 1; j++) {
         const a = outline[j], b = outline[j + 1];
-        const samples = j === 0 ? 24 : j % 2 ? 5 : 10;
+        const span = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const samples = Math.ceil(span * 33);
+        // Keep the bay width near 26 cm, including on the shorter side returns.
+        const bays = Math.round(span * radius / .26);
         const tip = (x, v, below = 0) => {
           const px = a[0] + (b[0] - a[0]) * x;
           const pz = a[1] + (b[1] - a[1]) * x;
-          const span = j === 0 ? 4.35 : 2.05;
-          const rise = a[2] * Math.pow(1 - x, span) + b[2] * Math.pow(x, span);
-          const k = radius * (1 - v) + root * v;
-          const arc = (crown - floor) * (.27 * v + .73 * v * v);
-          const y = floor + arc + boost * rise * (1 - v) ** 2 - below;
+          const power = j === 0 ? 4.9 : 2.45;
+          const rise = a[2] * (1 - x) ** power + b[2] * x ** power;
+          const curl = rise * (1 - v) ** 2;
+          const k = radius * (1 - v) + root * v + .28 * curl;
+          const arc = (crown - floor) * (.22 * v + .78 * v * v);
+          const y = floor + arc + boost * curl - below;
           return side(i, px * k, y, pz * k);
         };
-        for (let u = 0; u < samples; u++) {
-          const s0 = u / samples, s1 = (u + 1) / samples;
-          for (let k = 0; k < depth; k++) {
-            const v = k / depth, vn = (k + 1) / depth;
-            const hue = (u + j) % 3 === 0 ? 0xe3a037 : (u + j) % 3 === 1 ? 0xd38a25 : 0xe6a13c;
-            quad(tip(s0, v), tip(s1, v), tip(s1, vn), tip(s0, vn), hue);
-            if (k % 2 === 0) {
-              const end = Math.min(1, v + 2 / depth);
-              quad(tip(s0, v, .20), tip(s0, end, .20), tip(s1, end, .20), tip(s1, v, .20), c.lacquer);
+        // Share vertices for continuous normals within a sweep, not across a
+        // hip or a fascia crease. Every adjoining edge samples the same curve.
+        function strip(rows, uv0, uv1, point, reverse = false) {
+          const start = roofPos.length / 3;
+          for (let k = 0; k <= rows; k++) {
+            const v = k / rows;
+            for (let u = 0; u <= samples; u++) {
+              const x = u / samples;
+              roofPos.push(...point(x, v));
+              roofUV.push(bays * x, uv0 + (uv1 - uv0) * v);
+              if (k === rows || u === samples) continue;
+              const p = start + k * (samples + 1) + u;
+              const q = p + samples + 1;
+              if (reverse) roofIndices.push(p, q, q + 1, p, q + 1, p + 1);
+              else roofIndices.push(p, p + 1, q + 1, p, q + 1, q);
             }
           }
-          quad(tip(s0, 0), tip(s0, 0, .19), tip(s1, 0, .19), tip(s1, 0), c.gold);
-          quad(tip(s0, 0, .19), tip(s0, 0, .34), tip(s1, 0, .34), tip(s1, 0, .19), c.teal);
-          // Tile ribs are strips rather than cylinders, keeping phone draw cost low.
-          for (let k = 0; k < depth - 1; k++) {
-            const lo = k / depth, hi = (k + 1) / depth;
-            quad(tip(s0, lo, -.022), tip(s0 + .18 / samples, lo, -.022),
-                 tip(s0 + .18 / samples, hi, -.022), tip(s0, hi, -.022), c.yellow);
-          }
         }
-        if (j === 0 || j === 1 || j === 3) {
+        strip(depth, .003, top ? .497 : .309, tip);
+        strip(Math.ceil(depth / 2), .503, .747, (x, v) => tip(x, v, .29), true);
+        strip(1, .753, .997, (x, v) => tip(x, 0, .29 * v), true);
+
+        if (a[2]) {
           for (let k = 0; k < depth; k++) {
-            beam(tip(0, k / depth, -.09), tip(0, (k + 1) / depth, -.09), top ? .134 : .111, c.brass);
+            beam(tip(0, k / depth, -.068), tip(0, (k + 1) / depth, -.068),
+              top ? .106 : .09, c.brass);
           }
+          // Curl the ridge into a tapered, gilded hook instead of a straight peg.
           const [x, y, z] = tip(0, 0);
-          beam([x, y + .04, z], [x * 1.048, y + .76, z * 1.048], .105, c.clay);
-          beam([x * 1.048, y + .76, z * 1.048], [x * 1.044, y + 1.03, z * 1.044], .071, c.yellow);
-          column(x, y - .50, z, .026, .79, c.bronze, 'edge');
-          column(x, y - .94, z, .149, .24, c.gold, 'bell');
-          column(x, y - 1.18, z, .035, .22, c.brass, 'edge');
+          const distance = Math.hypot(x, z);
+          let prev = [x, y + .063, z];
+          for (let n = 1; n <= 5; n++) {
+            const t = n / 5, r = 1 + (.91 * t - .41 * t ** 3) / distance;
+            const next = [x * r, y + .063 + t * (.28 + .69 * t), z * r];
+            beam(prev, next, .126 - .084 * t, n < 4 ? c.clay : c.yellow);
+            prev = next;
+          }
+          column(x, y - .47, z, .021, .65, c.bronze, 'edge');
+          column(x, y - .88, z, .127, .23, c.gold, 'bell');
+          column(x, y - 1.08, z, .031, .19, c.brass, 'edge');
         }
       }
     }
@@ -223,9 +289,16 @@ export function createTower() {
         box(i, x + p * step * .165, base + ht * .60, wall + .15, .055, ht * .57, .08, c.wood);
       }
       for (const v of [.32, .46, .71, .87]) box(i, x, base + ht * v, wall + .158, step * .88, .075, .065, c.wood);
+      // Narrow transoms and a recessed lower panel keep the long rows of
+      // windows legible on the low-angle approach.
+      for (const v of [.423, .745]) box(i, x, base + ht * v, wall + .15, step * .85, .038, .052, c.wood);
+      for (const v of [.13, .263]) box(i, x, base + ht * v, wall + .126, step * .61, .041, .045, c.vermilion);
       if (door) {
         box(i, x, base + ht * .43, wall + .18, .10, ht * .84, .13, c.red);
-        for (const d of [-1, 1]) box(i, x + d * .18, base + ht * .38, wall + .23, .09, .45, .12, c.gold);
+        for (const d of [-1, 1]) {
+          box(i, x + d * .18, base + ht * .38, wall + .23, .09, .45, .12, c.gold);
+          box(i, x + d * step * .425, base + ht * .43, wall + .18, .083, ht * .84, .13, c.red);
+        }
       }
     }
     const front = r * .98;
@@ -247,6 +320,10 @@ export function createTower() {
       box(i, x, lintel - .56, front + .39, 1.27, .25, .61, c.jade);
       box(i, x, lintel - .31, front + .63, .38, .23, 1.87, c.red);
       box(i, x, lintel - .31, front + 1.56, .26, .19, .10, c.gold);
+      for (const d of [-1, 1]) {
+        beam(side(i, x, lintel - 1.2, front + .18),
+          side(i, x + d * .63, lintel - .61, front + .62), .08, c.jade);
+      }
     }
     if (!stone) {
       const postCount = 12;
@@ -332,10 +409,11 @@ export function createTower() {
   }
   const surface = new THREE.BufferGeometry();
   surface.setAttribute('position', new THREE.Float32BufferAttribute(roofPos, 3));
-  surface.setAttribute('color', new THREE.Float32BufferAttribute(roofColors, 3));
+  surface.setAttribute('uv', new THREE.Float32BufferAttribute(roofUV, 2));
+  surface.setIndex(roofIndices);
   surface.computeVertexNormals();
   const tiles = new THREE.Mesh(surface, new THREE.MeshStandardMaterial({
-    side: THREE.DoubleSide, vertexColors: true, roughness: .55, metalness: .09,
+    map: glazeAtlas(), roughness: .51, metalness: .075,
   }));
   tiles.name = 'tower-glazed-tiles';
   tiles.castShadow = tiles.receiveShadow = true;

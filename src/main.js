@@ -25,7 +25,7 @@ const captureMode=import.meta.env.DEV && new URLSearchParams(location.search).ha
 let index = 0, mode = 'dawn', tour = false, tourAt = Infinity, flight, colorFlight;
 let stopped = false, interactive = false, needsDraw = true;
 let lastDraw = 0, paintInterval = 1000/45, lastShadow = -Infinity;
-let scene, renderer, cam, controls, sun, hemi, sky, life, atmosphere, people, observer, frameID;
+let scene, renderer, cam, controls, sun, hemi, sky, life, atmosphere, people, land, observer, frameID;
 let cinemaStart=null,cinemaMode=null;
 let opening=null, scenePaused=reduced.matches, motionTime=0, lastMotion=0;
 function describe(i) {
@@ -132,6 +132,7 @@ function animateScene(t) {
   sky.material.uniforms.time.value=t;
   life.update(t,true);
   atmosphere.update(t,true);
+  land?.userData.updateFoliage?.(t);
   people.update(t);
 }
 function drawCinema(t) {
@@ -195,11 +196,12 @@ function start() {
   sun.shadow.mapSize.set(software||innerWidth<720?1024:1536,software||innerWidth<720?1024:1536);
   Object.assign(sun.shadow.camera,{left:-43,right:43,bottom:-49,top:57,near:2,far:270});
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.normalBias=.075;
+  sun.shadow.normalBias=.055;
+  sun.shadow.radius=1.65;
   sun.shadow.bias=-.00027;
   sun.target.position.set(0,15,0);
   sky=makeSky();
-  const land=createLandscape();
+  land=createLandscape();
   const tower=createTower();
   life=createLife();
   atmosphere=createAtmosphere(land);

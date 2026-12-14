@@ -7,6 +7,8 @@ import { mkdir } from 'node:fs/promises';
 const w=Number(process.env.FILM_W??1280),h=Number(process.env.FILM_H??720);
 const frames=Number(process.env.FILM_FRAMES??576);
 const out=process.argv[2]??'test-results/film-silent.mp4';
+const maxrate=process.env.FILM_MAXRATE;
+const bitrateCap=maxrate?['-maxrate',maxrate,'-bufsize',maxrate]:[];
 await mkdir('test-results',{recursive:true});
 let s,b,ff;
 try {
@@ -18,7 +20,7 @@ try {
   p.on('pageerror',e=>errors.push(e.message));
   await p.goto(s.resolvedUrls.local[0]+'?record=1');
   await p.waitForFunction(()=>typeof globalThis.renderHhlFrame==='function',{timeout:45000});
-  ff=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','image2pipe','-framerate','24','-vcodec','mjpeg','-i','pipe:0','-an','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-preset','fast','-crf','19','-threads','3','-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-movflags','+faststart',out],{stdio:['pipe','inherit','inherit']});
+  ff=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','image2pipe','-framerate','24','-vcodec','mjpeg','-i','pipe:0','-an','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-preset','fast','-crf','19',...bitrateCap,'-threads','3','-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-movflags','+faststart',out],{stdio:['pipe','inherit','inherit']});
   const exited=once(ff,'close');
   for(let i=0;i<frames;i++){
     const frame=await p.evaluate(t=>globalThis.renderHhlFrame(t),i/24);
