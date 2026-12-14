@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="theme-color" content="#173d39">
+    <meta name="description" content="沿着崔颢的《黄鹤楼》登楼望江。在晨曦、晴昼与晚霞间，漫游一座用代码搭建的三维江城。">
+    <title>黄鹤楼 · 江城漫游</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23a63624'/%3E%3Cpath fill='none' stroke='%23fff4df' stroke-width='1.7' d='M16 4V7Q10 12 5 10Q16 14 27 10Q22 12 16 7M11 13V16M21 13V16M4 15Q16 20 28 15M9 18V24M23 18V24M5 25H27M15 20H17V25H15Z'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/style.css">
+  </head>
+  <body>
+    <main class="exhibit" aria-labelledby="title">
+      <div id="scene" aria-label="黄鹤楼三维场景，拖动环顾，滚轮或双指缩放" role="img"></div>
+      <!-- An original cut-paper study for browsers without WebGL. -->
+      <svg class="paper-landscape" viewBox="0 0 1200 740" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <g id="floor">
+            <path fill="#963f2c" d="M-86 0H86V65H-86Z"/>
+            <path stroke="#f1ca82" stroke-width="7" d="M-79 7V60M-48 7V60M-15 7V60M15 7V60M48 7V60M79 7V60"/>
+            <path fill="#125048" d="M-103 0H103V10H-103ZM-105 43H105V50H-105Z"/>
+            <path fill="#c37524" d="M-65-29Q-91 3-134-24Q-117 6-79 6H79Q117 6 134-24Q91 3 65-29Z"/>
+            <path fill="none" stroke="#ffe0a1" stroke-width="3" d="M-137-27Q-116-5-82-6H82Q116-5 137-27"/>
+          </g>
+          <path id="swift" d="M-39 4Q-16-7-4 5Q5-14 38-12Q14-9-4 12Q-22 0-39 4Z"/>
+        </defs>
+        <circle cx="794" cy="273" r="108" fill="var(--sun)"/>
+        <path fill="var(--hill)" d="M0 465L65 404 114 430 186 352 251 384 330 343 402 387 518 329 720 405 914 350 1023 384 1109 334 1200 251V600H0Z"/>
+        <path fill="var(--river)" d="M0 453Q562 480 1200 422V740H0Z"/>
+        <path stroke="#fff3ce80" stroke-width="3" d="M0 490H313M84 515H432M992 455H1190M824 481H1095M1060 509H1200"/>
+        <g transform="translate(600 202)">
+          <path stroke="#7d4e27" stroke-width="7" d="M0 20V-59"/>
+          <path fill="#c37524" d="M0-44Q-27-4-95-13Q-83 8-27 12H27Q83 8 95-13Q27-4 0-44Z"/>
+          <use href="#floor" transform="translate(0 22) scale(.60)"/>
+          <use href="#floor" transform="translate(0 70) scale(.72)"/>
+          <use href="#floor" transform="translate(0 123) scale(.85)"/>
+          <use href="#floor" transform="translate(0 184) scale(.95)"/>
+          <use href="#floor" transform="translate(0 251) scale(1.08)"/>
+        </g>
+        <path fill="#346159" d="M0 536L80 511 171 546 235 502 284 525 402 492 456 518 513 511H687L746 535 853 490 915 554 1001 501 1150 555 1200 512V740H0Z"/>
+        <path fill="#143b37" d="M0 580Q222 520 437 575Q646 623 814 576T1200 592V740H0Z"/>
+        <g fill="#384843">
+          <use href="#swift" transform="translate(334 253) rotate(7) scale(1.16)"/>
+          <use href="#swift" transform="translate(411 220) scale(.6)"/>
+          <use href="#swift" transform="translate(298 202) rotate(-7) scale(.5)"/>
+        </g>
+      </svg>
+      <div class="mast">
+        <header class="identity">
+          <h1 id="title">黄鹤楼</h1>
+          <span class="seal" aria-hidden="true">江城</span>
+          <p class="translation" lang="en">Yellow Crane Tower</p>
+        </header>
+        <div class="tools">
+          <div class="light" role="group" aria-label="切换光景">
+            <button type="button" data-time="dawn" aria-pressed="true">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 17h20M6 20h12M6 14a6 6 0 0 1 12 0M12 2v3M4 6l2 2M20 6l-2 2M2 12h1M21 12h1"/></svg>晨曦
+            </button>
+            <button type="button" data-time="day" aria-pressed="false">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.3"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2"/></svg>晴昼
+            </button>
+            <button type="button" data-time="dusk" aria-pressed="false">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 15h20M7 18h10M9 21h6M5 15a7 7 0 0 1 14 0M12 2v3M4 5l2 2M20 5l-2 2"/></svg>晚霞
+            </button>
+          </div>
+          <button type="button" id="about" class="round" aria-label="关于这次漫游" title="关于这次漫游" aria-haspopup="dialog" aria-controls="about-dialog">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4q4-1 7 2q3-3 9-2v15q-6-1-9 2q-3-3-9-2V4zM12 6v15M6 9h3M15 9h3M6 13h3M15 13h3"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <p id="scene-status" role="status" aria-live="polite">正在绘制楼阁与江面…</p>
+      <noscript><p class="js-error">请开启 JavaScript，并使用支持 WebGL 2 的浏览器来漫游黄鹤楼。</p></noscript>
+
+      <section class="story" aria-live="polite" aria-atomic="true" aria-label="当前一景">
+        <h2 id="view-name">初见</h2>
+        <p id="view-description">昔人已乘黄鹤去，此地空余黄鹤楼。</p>
+      </section>
+
+      <footer class="dock">
+        <nav class="chapters" aria-label="四景漫游">
+          <button type="button" data-view="0" aria-pressed="true"><span>01</span>初见</button>
+          <button type="button" data-view="1" aria-pressed="false"><span>02</span>飞檐</button>
+          <button type="button" data-view="2" aria-pressed="false"><span>03</span>临江</button>
+          <button type="button" data-view="3" aria-pressed="false"><span>04</span>远眺</button>
+        </nav>
+        <div class="actions">
+          <span class="hint" aria-hidden="true">拖动环顾<span>·</span>滚轮缩放</span>
+          <button type="button" id="reset" aria-label="视角回正" title="视角回正">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 .4 6"/></svg>
+          </button>
+          <button type="button" id="tour" aria-pressed="false">自动漫游</button>
+        </div>
+      </footer>
+    </main>
+
+    <dialog id="about-dialog" aria-labelledby="dialog-title">
+      <form method="dialog">
+        <button type="submit" class="dialog-close" aria-label="关闭" title="关闭" autofocus>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19L19 5"/></svg>
+        </button>
+      </form>
+      <p class="kicker">江城漫游<span>／</span>武汉</p>
+      <h2 id="dialog-title">黄鹤楼</h2>
+      <p class="byline">唐 · 崔颢</p>
+      <blockquote>
+        昔人已乘黄鹤去，此地空余黄鹤楼。<br>
+        黄鹤一去不复返，白云千载空悠悠。<br>
+        晴川历历汉阳树，芳草萋萋鹦鹉洲。<br>
+        日暮乡关何处是？烟波江上使人愁。
+      </blockquote>
+      <p>选择一景，拖动画面环顾，滚动鼠标滚轮或用双指缩放。也可以开启自动漫游，从石阶走到江边。按 1 至 4 选择视角，按 R 回到初见时的晨光。</p>
+      <p>楼阁、江面和飞鹤都由代码在浏览器中实时绘制。外形参考<a href="https://www.wuhan.gov.cn/zjwh/whrw/202608/t20260826_2838750.shtml" target="_blank" rel="noopener noreferrer">武汉黄鹤楼重建档案介绍</a>，空间与景物为艺术演绎，并非古楼原貌或测绘模型。</p>
+      <p>互动形式灵感来自 <a href="https://github.com/JimLiu/taohuayuan" target="_blank" rel="noopener noreferrer">JimLiu 的《桃花源记》三维网页</a>。</p>
+    </dialog>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

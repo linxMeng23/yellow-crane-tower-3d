@@ -1,0 +1,8 @@
+# JavaScript dependencies and local output
+node_modules/
+dist/
+.vite/
+test-results/
+*.log
+.npm-cache/
+黄鹤楼-离线漫游.html
