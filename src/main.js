@@ -286,10 +286,10 @@ $('#film').addEventListener('click',()=>{
   stopCinema();setTour(false);opening=null;
   $('#film-status').textContent='';
   if(!filmVideo.getAttribute('src')){
-    filmVideo.src = new URL('./film.mp4',document.baseURI).href;
+    filmVideo.src = new URL('./film.mp4?v=mandarin1',document.baseURI).href;
     const track = document.createElement('track');
     track.kind='subtitles';track.srclang='zh';track.label='中文诗句';
-    track.src=new URL('./film.vtt',document.baseURI).href;track.default=true;filmVideo.append(track);
+    track.src=new URL('./film.vtt?v=mandarin1',document.baseURI).href;track.default=true;filmVideo.append(track);
   }
   filmDialog.showModal();
   filmVideo.play().catch(()=>{});
