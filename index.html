@@ -51,6 +51,10 @@
           <span class="seal" aria-hidden="true">江城</span>
           <p class="translation" lang="en">Yellow Crane Tower</p>
         </header>
+        <button type="button" id="film" aria-haspopup="dialog" aria-controls="film-dialog">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path fill="currentColor" stroke="none" d="M9.5 7.5v9L17 12Z"/></svg>
+          观看江城短片
+        </button>
         <div class="tools">
           <div class="light" role="group" aria-label="切换光景">
             <button type="button" data-time="dawn" aria-pressed="true">
@@ -94,6 +98,21 @@
       </footer>
     </main>
 
+    <dialog id="film-dialog" aria-labelledby="film-title">
+      <header class="film-header">
+        <h2 id="film-title">黄鹤楼<span>江城四景</span></h2>
+        <form method="dialog">
+          <button type="submit" class="dialog-close" aria-label="关闭短片" title="关闭短片" autofocus>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19L19 5"/></svg>
+          </button>
+        </form>
+      </header>
+      <video id="film-video" controls preload="none" playsinline aria-labelledby="film-title" aria-describedby="film-caption">当前浏览器无法播放短片。</video>
+      <p id="film-status" role="status"></p>
+      <button type="button" id="film-live">跟随实时镜头</button>
+      <p id="film-caption">初见楼影<span>飞檐入云</span>临江听水<span>远眺江城</span></p>
+    </dialog>
+
     <dialog id="about-dialog" aria-labelledby="dialog-title">
       <form method="dialog">
         <button type="submit" class="dialog-close" aria-label="关闭" title="关闭" autofocus>
@@ -109,7 +128,11 @@
         晴川历历汉阳树，芳草萋萋鹦鹉洲。<br>
         日暮乡关何处是？烟波江上使人愁。
       </blockquote>
-      <p>选择一景，拖动画面环顾，滚动鼠标滚轮或用双指缩放。也可以开启自动漫游，从石阶走到江边。按 1 至 4 选择视角，按 R 回到初见时的晨光。</p>
+      <div class="scene-tools">
+        <button id="intro-replay" type="button">重看开场</button>
+        <button id="motion-toggle" type="button" aria-pressed="false">暂停场景动态</button>
+      </div>
+      <p>拖动画面环顾，用滚轮或双指缩放。开启自动漫游，沿石阶看飞檐，登楼望长江。按 1 至 4 切换视角，按 R 回到初见时的晨光。</p>
       <p>楼阁、江面和飞鹤都由代码在浏览器中实时绘制。外形参考<a href="https://www.wuhan.gov.cn/zjwh/whrw/202608/t20260826_2838750.shtml" target="_blank" rel="noopener noreferrer">武汉黄鹤楼重建档案介绍</a>，空间与景物为艺术演绎，并非古楼原貌或测绘模型。</p>
       <p>互动形式灵感来自 <a href="https://github.com/JimLiu/taohuayuan" target="_blank" rel="noopener noreferrer">JimLiu 的《桃花源记》三维网页</a>。</p>
     </dialog>

@@ -6,9 +6,9 @@ export const presets = [
 ];
 
 export const timeModes = {
-  dawn: { top: 0x789aa7, horizon: 0xf4c3a0, fog: 0xdac3ab, sun: 0xffd7a3, sunPos: [106, 42, -74], hemi: 0xc2d8df, ground: 0x664f3e, intensity: 2.25, fill: 1.8, exposure: 1.14 },
+  dawn: { top: 0x5e95af, horizon: 0xecc5a6, fog: 0xacb7b3, sun: 0xffd8a5, sunPos: [80, 39, -92], hemi: 0xc0dfed, ground: 0x6a5c49, intensity: 2.25, fill: 1.8, exposure: 1.14 },
   day:  { top: 0x59829d, horizon: 0xd7e1cb, fog: 0xbbc8b9, sun: 0xffe9c7, sunPos: [75, 132, 95], hemi: 0xd5e4f6, ground: 0x6e6c4c, intensity: 2.55, fill: 1.7, exposure: 1.07 },
-  dusk: { top: 0x283b55, horizon: 0xe6a27d, fog: 0xa5a1a0, sun: 0xffb579, sunPos: [-106, 34, -112], hemi: 0x9baabb, ground: 0x493243, intensity: 2.55, fill: 1.35, exposure: 1.12 },
+  dusk: { top: 0x24547a, horizon: 0xe78f71, fog: 0x879cb3, sun: 0xffb579, sunPos: [-106, 34, -112], hemi: 0x9baabb, ground: 0x493243, intensity: 2.55, fill: 1.35, exposure: 1.12 },
 };
 
 export function nextView(i) { return ((i + 1) % presets.length + presets.length) % presets.length; }

@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build --base=./",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node --test test/core.test.js",
+    "test": "node --test test/*.test.js",
     "test:browser": "node test/smoke.cjs",
     "build:offline": "npm run build && node scripts/offline.mjs"
   },

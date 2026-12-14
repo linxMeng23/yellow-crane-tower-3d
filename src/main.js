@@ -3,6 +3,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createTower } from './tower.js';
 import { createLandscape } from './landscape.js';
 import { createLife } from './life.js';
+import { createAtmosphere } from './atmosphere.js';
+import { makeSky } from './sky.js';
+import { createPeople } from './people.js';
+import { filmPose,filmDuration } from './cinema.js';
 import { presets, timeModes, nextView, flightPose } from './state.js';
 import { views } from './content.js';
 
@@ -15,11 +19,15 @@ const reselect = $$('[data-view]');
 const modeSelect = $$('[data-time]');
 const tourButton = $('#tour');
 const dialog = $('#about-dialog');
+const filmDialog=$('#film-dialog');
+const filmVideo=$('#film-video');
+const captureMode=import.meta.env.DEV && new URLSearchParams(location.search).has('record');
 let index = 0, mode = 'dawn', tour = false, tourAt = Infinity, flight, colorFlight;
 let stopped = false, interactive = false, needsDraw = true;
 let lastDraw = 0, paintInterval = 1000/45, lastShadow = -Infinity;
-let scene, renderer, cam, controls, sun, hemi, sky, life, observer, frameID;
-const initialized = performance.now();
+let scene, renderer, cam, controls, sun, hemi, sky, life, atmosphere, people, observer, frameID;
+let cinemaStart=null,cinemaMode=null;
+let opening=null, scenePaused=reduced.matches, motionTime=0, lastMotion=0;
 function describe(i) {
   const value = views[i];
   $('#view-name').textContent = value.name;
@@ -38,6 +46,8 @@ function snap(p) {
 }
 function selectView(i, animate = true) {
   if (i < 0 || i >= presets.length) return;
+  opening = null;
+  stopCinema();
   const previous = index;
   index = i;
   describe(i);
@@ -63,6 +73,7 @@ function applyTimeColors(c) {
   hemi.groundColor.set(c.ground);
   sun.intensity = c.intensity;
   hemi.intensity = c.fill;
+  atmosphere?.light(c);
   const now=performance.now();
   if (renderer.shadowMap.enabled && (!colorFlight || now-lastShadow>180)) { renderer.shadowMap.needsUpdate=true;lastShadow=now; }
   needsDraw = true;
@@ -85,6 +96,7 @@ function selectTime(k) {
   else colorFlight = { a: before, b: timeModes[k], start: performance.now(), current: before };
 }
 function setTour(enabled) {
+  if(enabled && cinemaStart!==null)selectView(index,false);
   tour = Boolean(enabled && interactive);
   tourButton.setAttribute('aria-pressed', String(tour));
   const label = tourButton.querySelector('[data-tour-label]');
@@ -116,34 +128,42 @@ function resize() {
   cam.updateProjectionMatrix();
   needsDraw = true;
 }
-function eveningSky() {
-  const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false,
-    uniforms: {top:{value:new THREE.Color()},horizon:{value:new THREE.Color()},sunColor:{value:new THREE.Color()},sunDir:{value:new THREE.Vector3()}},
-    vertexShader:`varying vec3 vDir;void main() { vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader:`
-      varying vec3 vDir; uniform vec3 top,horizon,sunColor,sunDir;
-      void main(){
-        vec3 d=normalize(vDir);
-        float y=max(0.,d.y), toward=max(0.,dot(d,sunDir));
-        vec3 col=mix(horizon,top,smoothstep(0.,.76,y));
-        col+=sunColor*(.08*pow(toward,10.)+.26*pow(toward,155.)+.62*smoothstep(.99932,.99962,toward));
-        vec2 p=d.xz/max(.08,y+.16);
-        float w=(sin(p.x*2.8+p.y*2.6)+.64*cos(p.x*5.2-p.y*4.9+.4)+.38*sin(p.x*12.3+p.y*7.7));
-        float veil=smoothstep(.83,1.75,w)*smoothstep(.024,.17,y)*.31;
-        col=mix(col,mix(vec3(.70,.71,.70),sunColor*.92,pow(toward,5.)),veil);
-        gl_FragColor=vec4(col,1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  });
-  const sphere=new THREE.Mesh(new THREE.SphereGeometry(685, 28, 14),mat);
-  sphere.frustumCulled = false;
-  sphere.renderOrder=-3;
-  return sphere;
+function animateScene(t) {
+  sky.material.uniforms.time.value=t;
+  life.update(t,true);
+  atmosphere.update(t,true);
+  people.update(t);
+}
+function drawCinema(t) {
+  const shot=filmPose(t);
+  if(cinemaMode!==shot.mode){applyTimeColors(timeModes[shot.mode]);cinemaMode=shot.mode;}
+  renderer.toneMappingExposure=timeModes[shot.mode].exposure*Math.max(0,1-shot.fade);
+  cam.position.fromArray(shot.position);
+  cam.lookAt(...shot.target);
+  sky.position.copy(cam.position);
+  animateScene(t);
+  renderer.render(scene,cam);
+  return shot;
+}
+function stopCinema() {
+  if(cinemaStart===null)return;
+  cinemaStart=null;
+  cinemaMode=null;
+  document.documentElement.classList.remove('live-cinema');
+  applyTimeColors(timeModes[mode]);
+  describe(index);
+}
+function playRealTimeFilm() {
+  if(!interactive)return;
+  if(filmDialog.open)filmDialog.close();
+  setTour(false);
+  opening=null;flight=colorFlight=undefined;
+  cinemaStart=performance.now();
+  cinemaMode=null;
+  document.documentElement.classList.add('live-cinema');
 }
 function start() {
-  renderer = new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:false});
+  renderer = new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:false,preserveDrawingBuffer:captureMode});
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   const canvas=renderer.domElement;
@@ -166,7 +186,7 @@ function start() {
   controls.minDistance=9; controls.maxDistance=290;
   controls.maxPolarAngle=1.81; controls.minPolarAngle=.07;
   controls.enablePan=false;
-  controls.addEventListener('start',()=>{if(tour)setTour(false);flight=undefined;});
+  controls.addEventListener('start',()=>{if(tour)setTour(false);flight=undefined;opening=null;stopCinema();});
   controls.addEventListener('change',()=>{needsDraw=true;});
   canvas.addEventListener('dblclick',()=>{setTour(false);selectView(index);});
   hemi=new THREE.HemisphereLight();
@@ -178,11 +198,13 @@ function start() {
   sun.shadow.normalBias=.075;
   sun.shadow.bias=-.00027;
   sun.target.position.set(0,15,0);
-  sky=eveningSky();
+  sky=makeSky();
   const land=createLandscape();
   const tower=createTower();
   life=createLife();
-  scene.add(hemi,sun,sun.target,sky,land,tower,life.group);
+  atmosphere=createAtmosphere(land);
+  people=createPeople();
+  scene.add(hemi,sun,sun.target,sky,land,tower,life.group,atmosphere.group,people.group);
   // Geometry materials retain their own cast settings; all opaque surroundings can receive the static map.
   land.traverse(o=>{if(o.isMesh&&!o.material?.transparent)o.receiveShadow=true;});
   tower.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
@@ -192,15 +214,37 @@ function start() {
   observer=new ResizeObserver(resize);
   observer.observe(container);
   resize();
+  if (!scenePaused) { opening=performance.now(); snap({position:[8,4,55],target:[0,21,0]}); }
   renderer.render(scene,cam);
   hideStatus();
   document.documentElement.dataset.ready='true';
-  frameID=requestAnimationFrame(draw);
+  if(captureMode){
+    globalThis.renderHhlFrame=t=>{drawCinema(t);return canvas.toDataURL('image/jpeg',.93);};
+  } else frameID=requestAnimationFrame(draw);
 }
 function draw(now) {
   if(stopped) return;
   frameID=requestAnimationFrame(draw);
   if (document.hidden || now-lastDraw<paintInterval) return;
+  if(cinemaStart!==null){
+    const t=(now-cinemaStart)/1000;
+    if(t>=filmDuration){stopCinema();selectView(index,false);}
+    else{
+      const shot=drawCinema(t);
+      if($('#view-description').textContent!==shot.caption){
+        $('#view-name').textContent='江城四景';
+        $('#view-description').textContent=shot.caption;
+      }
+      lastDraw=now;
+      return;
+    }
+  }
+  if(opening!==null){
+    const p=Math.min(1,(now-opening)/4200);
+    const shot=flightPose({position:[8,4,55],target:[0,21,0]},presets[0],p);
+    shot.position[1]+=9*Math.sin(Math.PI*p);snap(shot);
+    if(p>=1)opening=null;
+  }
   if(tour && now>=tourAt){selectView(nextView(index));tourAt=now+7200;}
   if(flight) {
     const p=THREE.MathUtils.clamp((now-flight.started)/flight.duration,0,1);
@@ -217,9 +261,11 @@ function draw(now) {
     if(u>=1){colorFlight=undefined;renderer.shadowMap.needsUpdate=true;}
   }
   if(controls.update())needsDraw=true;
-  const animated = !reduced.matches;
+  const animated = !scenePaused;
+  if(animated && lastMotion)motionTime+=Math.min(125,now-lastMotion)/1000;
+  lastMotion=now;
   if(animated || needsDraw) {
-    life.update((now-initialized)/1000,animated);
+    animateScene(motionTime);
     sky.position.copy(cam.position);
     renderer.render(scene,cam);
     lastDraw=now;
@@ -227,24 +273,55 @@ function draw(now) {
   }
 }
 reselect.forEach(b=>b.addEventListener('click',()=>{setTour(false);selectView(Number(b.dataset.view));}));
-modeSelect.forEach(b=>b.addEventListener('click',()=>selectTime(b.dataset.time)));
+modeSelect.forEach(b=>b.addEventListener('click',()=>{if(cinemaStart!==null)selectView(index,false);selectTime(b.dataset.time);}));
 tourButton.addEventListener('click',()=>setTour(!tour));
 $('#reset').addEventListener('click',()=>{setTour(false);selectView(0);selectTime('dawn');});
-$('#about').addEventListener('click',()=>{setTour(false);dialog.showModal();});
+$('#about').addEventListener('click',()=>{stopCinema();setTour(false);dialog.showModal();});
+$('#intro-replay').addEventListener('click',()=>{dialog.close();playRealTimeFilm();});
+$('#film-live').addEventListener('click',playRealTimeFilm);
+$('#film').addEventListener('click',()=>{
+  if(location.protocol==='file:' && interactive) {playRealTimeFilm();return;}
+  stopCinema();setTour(false);opening=null;
+  $('#film-status').textContent='';
+  if(!filmVideo.getAttribute('src')){
+    filmVideo.src = new URL('./film.mp4',document.baseURI).href;
+    const track = document.createElement('track');
+    track.kind='subtitles';track.srclang='zh';track.label='中文诗句';
+    track.src=new URL('./film.vtt',document.baseURI).href;track.default=true;filmVideo.append(track);
+  }
+  filmDialog.showModal();
+  filmVideo.play().catch(()=>{});
+});
+filmVideo.addEventListener('error',()=>{
+  if(!filmDialog.open)return;
+  if(interactive&&!reduced.matches)playRealTimeFilm();
+  else $('#film-status').textContent='短片未加载，请稍后再试。';
+});
+filmDialog.addEventListener('close',()=>filmVideo.pause());
+
 document.addEventListener('keydown',e=>{
-  if (dialog.open || /input|select|textarea/i.test(e.target.tagName) || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (dialog.open || filmDialog.open || /input|select|textarea/i.test(e.target.tagName) || e.altKey || e.ctrlKey || e.metaKey) return;
+  if(e.key==='Escape' && cinemaStart!==null){stopCinema();selectView(index,false);}
   if (/^[1-4]$/.test(e.key)) { e.preventDefault();setTour(false);selectView(Number(e.key)-1); }
   if(e.key.toLowerCase()==='r'){ setTour(false);selectView(0);selectTime('dawn'); }
 });
+function motionState(){
+ const b=$('#motion-toggle');
+ b.setAttribute('aria-pressed',String(scenePaused));
+ b.textContent=scenePaused?'恢复场景动态':'暂停场景动态';
+}
+$('#motion-toggle').addEventListener('click',()=>{scenePaused=!scenePaused;opening=null;needsDraw=true;motionState();});
+motionState();
 reduced.addEventListener('change',()=>{
   if(controls)controls.enableDamping=!reduced.matches && paintInterval<30;
+  scenePaused=reduced.matches;motionState();
   if (reduced.matches && interactive) {selectView(index,false);selectTime(mode);setTour(false);}
   needsDraw=true;
 });
 document.addEventListener('visibilitychange',()=>{needsDraw=true;});
 addEventListener('pagehide',e=>{
   if(e.persisted)return;
-  stopped=true;cancelAnimationFrame(frameID);observer?.disconnect();controls?.dispose();life?.dispose?.();renderer?.dispose();
+  stopped=true;cancelAnimationFrame(frameID);observer?.disconnect();controls?.dispose();life?.dispose?.();people?.dispose?.();sky?.material.dispose();renderer?.dispose();
 }, {once:true});
 describe(index);
 selectTime(mode);

@@ -6,3 +6,4 @@ test-results/
 *.log
 .npm-cache/
 黄鹤楼-离线漫游.html
+.analysis/

@@ -43,3 +43,11 @@ npm run test:browser # Chromium 交互冒烟测试（需先 npx playwright insta
 本项目由 [linxMeng23](https://github.com/linxMeng23) 发起，使用 GPT 辅助开发。交互灵感来自 [JimLiu 的《桃花源记 · 桃源漫游》](https://github.com/JimLiu/taohuayuan)：把一段古典文学带进可以自由环看的三维空间。黄鹤楼的场景、镜头和界面另行创作，未复用参考项目的代码、模型、图片或录音。
 
 浏览器成品使用 [Three.js](https://threejs.org/)（MIT）。许可证见 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)，离线 HTML 也保留了该声明。
+
+## 漫游设计与参考
+
+[取景笔记](docs/design-notes.md) · [桃源漫游](https://jimliu.github.io/taohuayuan/) · [Way to Go](https://a-way-to-go.com/) · [Journey through Middle-earth](https://chrome.googleblog.com/2013/11/bringing-hobbits-dwarves-and-dragons-to.html)
+
+## 在线发布
+
+仓库的 GitHub Pages 使用 GitHub Actions。推送到 `main` 后，工作流先运行测试和 Vite 构建，再发布静态站点；只有构建和部署成功，公开链接才会更新。部署文件使用相对地址，可在项目子路径打开。影片由本项目的实时三维场景逐帧渲染，网页也支持不依赖影片文件的实时运镜。

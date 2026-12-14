@@ -148,42 +148,6 @@ export function createLandscape() {
   river.rotation.x = -Math.PI / 2;
   river.receiveShadow = true;
   world.add(river);
-  for (let i = 0; i < 570; i++) {
-    const x = range(-350, 350), z = range(farBank(x) + 2, nearBank(x) - 2);
-    const c = sample([0x82acaa, 0x719da0, 0x52878d, 0x4e8289, 0x85b5af]);
-    box(x, waterY + .028, z, range(1.4, 10.4), .016, range(.09, .32), c, range(-.008, .008));
-  }
-
-  // Broken trail of warm glints opens up between the bridge and the tower.
-  for (let i = 0; i < 95; i++) {
-    box(range(-136, -78) + Math.sin(i) * 8, waterY + .056, range(-223, -88),
-      range(.8, 5.6), .012, range(.1, .44), sample([0xc3c5a7, 0xb4c5ad, 0x8aaea3]));
-  }
-
-  function ferry(x, z, length, sail) {
-    const y = waterY;
-    box(x, y + .4, z, length, .9, length * .22, 0x475e63);
-    box(x, y + .98, z, length * .92, .24, length * .24, 0x925239);
-    box(x - length * .14, y + 1.61, z, length * .49, 1.06, length * .19, 0xe7d4ac);
-    box(x - length * .14, y + 2.18, z, length * .54, .23, length * .23, 0x5e4841);
-    for (const side of [-1, 1]) {
-      box(x - length * .14, y + 1.7, z + side * length * .098, length * .42, .37, .03, 0x4e6868);
-      box(x - length * .93, y + .088, z + side * length * .20, length * .76, .024, .31, 0xc8d4c4, -side * .22);
-    }
-    if (sail) {
-      const u = x + length * .18;
-      add('post', u, y + 4.7, z, .08, 8.8, .08, 0x674839);
-      for (let i = 0; i < 5; i++) {
-        const w = 4.4 - i * .46;
-        box(u - w * .43, y + 3.11 + i * 1.17, z + .14, w, 1.15, .09, i % 2 ? 0xf1cc91 : 0xdeab76, .05, -.12, .13);
-      }
-    }
-  }
-  ferry(-159, -137, 18, true);
-  ferry(58, -192, 14, true);
-  ferry(114, -108, 17, false);
-  ferry(-10, -121, 12, false);
-
   // Wuhan Yangtze River Bridge: eight intermediate piers, nine open truss bays.
   const start = -62, end = -246, dist = start - end;
   const bridgeX = z => -47 + (z - start) * .158;
